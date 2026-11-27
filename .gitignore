@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+out/
+*.class
+.DS_Store
+Thumbs.db
+src/main/resources/config.properties
+archivos_recibidos/

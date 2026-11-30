@@ -19,7 +19,7 @@ El proyecto sigue el patrón Modelo-Vista-Controlador (MVC) y se divide en paque
 
 | Paquete | Responsabilidad |
 |---|---|
-| `app.modelo` | Clases de datos: `Usuario`, `Sala`, `Mensaje`, `TipoMensaje`, `Resultado<T>` y `MensajeFactory`. |
+| `app.modelo` | Clases de datos: `Usuario`, `Sala`, `Mensaje`, `TipoMensaje`, `Resultado<T>`. |
 | `app.dao` | Acceso a la base de datos: `Conexion`, `Repositorio<T, ID>`, `UsuarioDAO`, `SalaDAO` y `MensajeDAO`. |
 | `app.servicio` | Reglas del negocio: `AutenticacionService`, `ChatService`, `Cifrado` y `GestorArchivos`. |
 | `app.red` | Comunicación por sockets: `Servidor`, `ManejadorCliente`, `Cliente`, `PaqueteRed<T>`, `Protocolo` y `ObservadorMensajes`. |

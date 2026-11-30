@@ -10,10 +10,11 @@ Sistema de chat multiusuario cliente-servidor desarrollado en Java con JavaFX y 
 - Java 17 o superior
 - Maven
 - XAMPP con MariaDB encendido
+- Crear la base de datos importando el script `db/chat_db.sql`
 
 ## Cómo ejecutar
 ```bash
-mvn javafx:run
+  mvn javafx:run
 ```
 
 ## Estructura del proyecto
@@ -27,6 +28,7 @@ CHAT-TAP/
 │   ├── 05-decisiones/
 │   └── guias/
 ├── db/
+│   └── chat_db.sql
 ├── src/
 │   ├── main/
 │   │   ├── java/
@@ -57,3 +59,5 @@ CHAT-TAP/
 
 ## Documentación
 La carpeta `docs/` contiene los documentos correspondientes a cada etapa del proyecto.
+
+La base de datos está documentada en `db/chat_db.sql`, con las tablas `usuario`, `sala`, `miembros_sala` y `mensaje`.

@@ -95,9 +95,3 @@ Cada línea tiene la forma `OPERACION|datos`. Los textos libres viajan codificad
 4. Los miembros conectados reciben `NUEVO_ARCHIVO`.
 5. Para descargar, el cliente envía `DESCARGAR` con el id del mensaje, y el servidor responde con el nombre original y los bytes codificados. El usuario elige dónde guardarlo.
 
-## Diagramas pendientes
-
-- Diagrama de clases.
-- Diagrama de secuencia de "enviar mensaje directo".
-- Diagrama de base de datos (`chat_db`).
-- Bocetos de las pantallas: login, registro, chat y nuevo grupo.

@@ -171,6 +171,69 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
         }
     }
 
+    public int contarNoLeidos(int idSala, String username) throws SQLException {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion()) {
+            asegurarTablaLectura(conn);
+            String sql = "SELECT COUNT(*) FROM mensaje m " +
+                    "WHERE m.sala_id = ? " +
+                    "AND m.remitente_username <> ? " +
+                    "AND m.id_mensaje > COALESCE((" +
+                    "  SELECT l.ultimo_mensaje_id FROM lectura_sala l " +
+                    "  WHERE l.sala_id = ? AND l.usuario_username = ?" +
+                    "), 0)";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, idSala);
+                ps.setString(2, username);
+                ps.setInt(3, idSala);
+                ps.setString(4, username);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return rs.getInt(1);
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    public void marcarComoLeida(int idSala, String username) throws SQLException {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion()) {
+            asegurarTablaLectura(conn);
+            int maxId = 0;
+            String sqlMax = "SELECT COALESCE(MAX(id_mensaje), 0) FROM mensaje WHERE sala_id = ?";
+            try (PreparedStatement psMax = conn.prepareStatement(sqlMax)) {
+                psMax.setInt(1, idSala);
+                try (ResultSet rs = psMax.executeQuery()) {
+                    if (rs.next()) {
+                        maxId = rs.getInt(1);
+                    }
+                }
+            }
+
+            String sqlUpsert = "INSERT INTO lectura_sala (sala_id, usuario_username, ultimo_mensaje_id) " +
+                    "VALUES (?, ?, ?) " +
+                    "ON DUPLICATE KEY UPDATE ultimo_mensaje_id = GREATEST(ultimo_mensaje_id, VALUES(ultimo_mensaje_id))";
+            try (PreparedStatement ps = conn.prepareStatement(sqlUpsert)) {
+                ps.setInt(1, idSala);
+                ps.setString(2, username);
+                ps.setInt(3, maxId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private void asegurarTablaLectura(Connection conn) throws SQLException {
+        String sql = "CREATE TABLE IF NOT EXISTS lectura_sala (" +
+                "sala_id INT NOT NULL, " +
+                "usuario_username VARCHAR(50) NOT NULL, " +
+                "ultimo_mensaje_id INT NOT NULL DEFAULT 0, " +
+                "PRIMARY KEY (sala_id, usuario_username)" +
+                ")";
+        try (Statement st = conn.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
     private Sala mapearSala(ResultSet rs) throws SQLException {
         Timestamp ts = rs.getTimestamp("fecha_creacion");
         LocalDateTime fecha = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();

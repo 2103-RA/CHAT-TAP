@@ -22,6 +22,8 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -30,6 +32,8 @@ import java.util.Map;
 import java.util.Optional;
 
 public class ChatController implements ObservadorMensajes {
+
+    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     @FXML
     private Label lblUsuario;
@@ -55,6 +59,7 @@ public class ChatController implements ObservadorMensajes {
     private final ObservableList<Contacto> contactos = FXCollections.observableArrayList();
     private final Map<Integer, String> conversaciones = new HashMap<>();
     private Contacto contactoActual;
+    private int salaHistorialSolicitada = -1;
     private String esperando = "";
     private boolean creandoGrupo = false;
     private String pendienteUsername;
@@ -71,7 +76,12 @@ public class ChatController implements ObservadorMensajes {
             if (nuevo == null) {
                 txtConversacion.clear();
             } else {
-                txtConversacion.setText(conversaciones.getOrDefault(nuevo.idSala, ""));
+                nuevo.noLeidos = 0;
+                lstContactos.refresh();
+                txtConversacion.setText(conversaciones.getOrDefault(nuevo.idSala, "Cargando historial..."));
+                salaHistorialSolicitada = nuevo.idSala;
+                esperando = Protocolo.HISTORIAL;
+                enviar(Protocolo.HISTORIAL, String.valueOf(nuevo.idSala));
             }
         });
 
@@ -102,9 +112,10 @@ public class ChatController implements ObservadorMensajes {
             return;
         }
         String mensaje = texto.trim();
+        String fecha = LocalDateTime.now().format(FORMATO_FECHA);
         esperando = Protocolo.MSG;
         enviar(Protocolo.MSG, contactoActual.idSala + Protocolo.SEPARADOR + Protocolo.codificar(mensaje));
-        agregarAConversacion(contactoActual.idSala, "Tú: " + mensaje);
+        agregarAConversacion(contactoActual.idSala, "[" + fecha + "] Tú: " + mensaje);
         txtMensaje.clear();
     }
 
@@ -155,7 +166,22 @@ public class ChatController implements ObservadorMensajes {
         int idSala = Integer.parseInt(partes[0]);
         String remitente = partes[1];
         String texto = Protocolo.decodificar(partes[2]);
-        agregarAConversacion(idSala, remitente + ": " + texto);
+        String fecha = LocalDateTime.now().format(FORMATO_FECHA);
+
+        agregarAConversacion(idSala, "[" + fecha + "] " + remitente + ": " + texto);
+
+        if (contactoActual != null && contactoActual.idSala == idSala) {
+            enviar(Protocolo.MARCAR_LEIDO, String.valueOf(idSala));
+        } else {
+            Contacto encontrado = buscarContactoPorSala(idSala);
+            if (encontrado != null) {
+                encontrado.noLeidos++;
+                lstContactos.refresh();
+            } else if (esperando.isEmpty()) {
+                esperando = Protocolo.CONTACTOS;
+                enviar(Protocolo.CONTACTOS, "");
+            }
+        }
     }
 
     private void recibirNuevoGrupo(String datos) {
@@ -165,7 +191,7 @@ public class ChatController implements ObservadorMensajes {
         }
         int idSala = Integer.parseInt(partes[0]);
         String nombreGrupo = Protocolo.decodificar(partes[1]);
-        agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo);
+        agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo, 0);
     }
 
     private void procesarRespuesta(String texto) {
@@ -174,6 +200,8 @@ public class ChatController implements ObservadorMensajes {
 
         if (Protocolo.CONTACTOS.equals(operacion)) {
             cargarContactos(texto);
+        } else if (Protocolo.HISTORIAL.equals(operacion)) {
+            cargarHistorial(texto);
         } else if (Protocolo.USUARIOS.equals(operacion)) {
             if (creandoGrupo) {
                 mostrarDialogoNuevoGrupo(texto);
@@ -188,15 +216,52 @@ public class ChatController implements ObservadorMensajes {
     }
 
     private void cargarContactos(String texto) {
+        int salaSeleccionada = contactoActual != null ? contactoActual.idSala : -1;
         contactos.clear();
         if (texto.isBlank()) {
             return;
         }
         for (String item : texto.split(";")) {
-            String[] p = item.split(",", 3);
-            if (p.length == 3) {
-                contactos.add(new Contacto(Integer.parseInt(p[0]), p[1], p[2]));
+            String[] p = item.split(",", 4);
+            if (p.length >= 3) {
+                int idSala = Integer.parseInt(p[0]);
+                int noLeidos = p.length == 4 ? Integer.parseInt(p[3]) : 0;
+                if (idSala == salaSeleccionada) {
+                    noLeidos = 0;
+                }
+                Contacto c = new Contacto(idSala, p[1], p[2], noLeidos);
+                contactos.add(c);
+                if (idSala == salaSeleccionada) {
+                    contactoActual = c;
+                }
             }
+        }
+    }
+
+    private void cargarHistorial(String texto) {
+        int idSala = salaHistorialSolicitada;
+        if (idSala <= 0) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (!texto.isBlank()) {
+            for (String item : texto.split(";")) {
+                String[] p = item.split(",", 3);
+                if (p.length == 3) {
+                    String autor = p[0];
+                    String fecha = p[1];
+                    String contenido = Protocolo.decodificar(p[2]);
+                    sb.append("[").append(fecha).append("] ")
+                            .append(autor).append(": ")
+                            .append(contenido).append("\n");
+                }
+            }
+        }
+        String historialTexto = sb.toString();
+        conversaciones.put(idSala, historialTexto);
+        if (contactoActual != null && contactoActual.idSala == idSala) {
+            txtConversacion.setText(historialTexto);
+            txtConversacion.positionCaret(historialTexto.length());
         }
     }
 
@@ -292,7 +357,7 @@ public class ChatController implements ObservadorMensajes {
             return;
         }
         int idSala = Integer.parseInt(texto.substring(3));
-        Contacto encontrado = agregarContactoSiNoExiste(idSala, pendienteUsername, pendienteNombre);
+        Contacto encontrado = agregarContactoSiNoExiste(idSala, pendienteUsername, pendienteNombre, 0);
         lstContactos.getSelectionModel().select(encontrado);
     }
 
@@ -307,17 +372,25 @@ public class ChatController implements ObservadorMensajes {
         }
         int idSala = Integer.parseInt(partes[1]);
         String nombreGrupo = partes[2];
-        Contacto encontrado = agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo);
+        Contacto encontrado = agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo, 0);
         lstContactos.getSelectionModel().select(encontrado);
     }
 
-    private Contacto agregarContactoSiNoExiste(int idSala, String username, String nombre) {
+    private Contacto buscarContactoPorSala(int idSala) {
         for (Contacto c : contactos) {
             if (c.idSala == idSala) {
                 return c;
             }
         }
-        Contacto nuevo = new Contacto(idSala, username, nombre);
+        return null;
+    }
+
+    private Contacto agregarContactoSiNoExiste(int idSala, String username, String nombre, int noLeidos) {
+        Contacto existente = buscarContactoPorSala(idSala);
+        if (existente != null) {
+            return existente;
+        }
+        Contacto nuevo = new Contacto(idSala, username, nombre, noLeidos);
         contactos.add(nuevo);
         return nuevo;
     }
@@ -327,6 +400,7 @@ public class ChatController implements ObservadorMensajes {
         conversaciones.put(idSala, actual);
         if (contactoActual != null && contactoActual.idSala == idSala) {
             txtConversacion.setText(actual);
+            txtConversacion.positionCaret(actual.length());
         }
     }
 
@@ -342,16 +416,18 @@ public class ChatController implements ObservadorMensajes {
         private final int idSala;
         private final String username;
         private final String nombre;
+        private int noLeidos;
 
-        public Contacto(int idSala, String username, String nombre) {
+        public Contacto(int idSala, String username, String nombre, int noLeidos) {
             this.idSala = idSala;
             this.username = username;
             this.nombre = nombre;
+            this.noLeidos = noLeidos;
         }
 
         @Override
         public String toString() {
-            return nombre;
+            return noLeidos > 0 ? nombre + " (" + noLeidos + ")" : nombre;
         }
     }
 }

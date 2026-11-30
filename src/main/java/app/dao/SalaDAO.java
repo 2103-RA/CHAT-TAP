@@ -20,8 +20,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
     @Override
     public Sala guardar(Sala sala) throws SQLException {
         String sql = "INSERT INTO sala (nombre_sala, es_grupo, creada_por) VALUES (?, ?, ?)";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             if (sala.isEsGrupo()) {
                 ps.setString(1, sala.getNombre());
             } else {
@@ -48,8 +48,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
     @Override
     public Optional<Sala> buscarPorId(Integer idSala) throws SQLException {
         String sql = "SELECT id_sala, nombre_sala, es_grupo, creada_por, fecha_creacion FROM sala WHERE id_sala = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSala);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -64,8 +64,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
     public List<Sala> listarTodos() throws SQLException {
         String sql = "SELECT id_sala, nombre_sala, es_grupo, creada_por, fecha_creacion FROM sala ORDER BY id_sala";
         List<Sala> salas = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 salas.add(mapearSala(rs));
@@ -77,8 +77,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
     @Override
     public boolean eliminar(Integer idSala) throws SQLException {
         String sql = "DELETE FROM sala WHERE id_sala = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSala);
             return ps.executeUpdate() > 0;
         }
@@ -86,8 +86,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
 
     public void agregarMiembro(int idSala, String username) throws SQLException {
         String sql = "INSERT IGNORE INTO miembros_sala (sala_id, usuario_username) VALUES (?, ?)";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSala);
             ps.setString(2, username);
             ps.executeUpdate();
@@ -101,8 +101,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
                 "WHERE m.usuario_username = ? " +
                 "ORDER BY s.fecha_creacion DESC";
         List<Sala> salas = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -120,8 +120,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
                 "WHERE m.sala_id = ? " +
                 "ORDER BY u.username";
         List<Usuario> miembros = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSala);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -146,8 +146,8 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
                 "INNER JOIN miembros_sala m2 ON s.id_sala = m2.sala_id AND m2.usuario_username = ? " +
                 "WHERE s.es_grupo = FALSE " +
                 "LIMIT 1";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, usuarioA);
             ps.setString(2, usuarioB);
             try (ResultSet rs = ps.executeQuery()) {

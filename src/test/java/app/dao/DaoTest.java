@@ -7,6 +7,7 @@ import app.modelo.Usuario;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,8 +39,10 @@ class DaoTest {
         Conexion c2 = Conexion.getInstancia();
 
         assertSame(c1, c2);
-        assertNotNull(c1.getConnection());
-        assertFalse(c1.getConnection().isClosed());
+        try (Connection conn = c1.nuevaConexion()) {
+            assertNotNull(conn);
+            assertFalse(conn.isClosed());
+        }
     }
 
     @Test

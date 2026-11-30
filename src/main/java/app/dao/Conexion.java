@@ -9,10 +9,6 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/**
- * Patrón Singleton para gestionar la conexión JDBC con MariaDB/MySQL.
- * Lee las credenciales desde config.properties en la raíz del proyecto.
- */
 public final class Conexion {
 
     private static final String ARCHIVO_CONFIG = "config.properties";
@@ -21,7 +17,6 @@ public final class Conexion {
     private final String url;
     private final String user;
     private final String password;
-    private Connection connection;
 
     private Conexion() {
         Properties props = cargarPropiedades();
@@ -41,23 +36,8 @@ public final class Conexion {
         return instancia;
     }
 
-    public synchronized Connection getConnection() throws SQLException {
-        if (connection == null || connection.isClosed()) {
-            connection = DriverManager.getConnection(url, user, password);
-        }
-        return connection;
-    }
-
-    public synchronized void cerrar() {
-        if (connection != null) {
-            try {
-                if (!connection.isClosed()) {
-                    connection.close();
-                }
-            } catch (SQLException e) {
-                System.err.println("Error al cerrar la conexión: " + e.getMessage());
-            }
-        }
+    public Connection nuevaConexion() throws SQLException {
+        return DriverManager.getConnection(url, user, password);
     }
 
     private Properties cargarPropiedades() {

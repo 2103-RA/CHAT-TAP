@@ -17,8 +17,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
     @Override
     public Usuario guardar(Usuario usuario) throws SQLException {
         String sql = "INSERT INTO usuario (username, nombre_usuario, password_sha1) VALUES (?, ?, ?)";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, usuario.getUsername());
             ps.setString(2, usuario.getNombreUsuario());
             ps.setString(3, usuario.getPasswordSha1());
@@ -30,8 +30,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
     @Override
     public Optional<Usuario> buscarPorId(String username) throws SQLException {
         String sql = "SELECT username, nombre_usuario, password_sha1, fecha_registro FROM usuario WHERE username = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -46,8 +46,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
     public List<Usuario> listarTodos() throws SQLException {
         String sql = "SELECT username, nombre_usuario, password_sha1, fecha_registro FROM usuario ORDER BY username";
         List<Usuario> usuarios = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 usuarios.add(mapearUsuario(rs));
@@ -59,8 +59,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
     @Override
     public boolean eliminar(String username) throws SQLException {
         String sql = "DELETE FROM usuario WHERE username = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             return ps.executeUpdate() > 0;
         }
@@ -68,8 +68,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
 
     public boolean existeUsername(String username) throws SQLException {
         String sql = "SELECT 1 FROM usuario WHERE username = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -80,8 +80,8 @@ public class UsuarioDAO implements Repositorio<Usuario, String> {
     public Optional<Usuario> autenticar(String username, String passwordSha1) throws SQLException {
         String sql = "SELECT username, nombre_usuario, password_sha1, fecha_registro " +
                 "FROM usuario WHERE username = ? AND password_sha1 = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             ps.setString(2, passwordSha1);
             try (ResultSet rs = ps.executeQuery()) {

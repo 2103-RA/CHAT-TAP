@@ -89,9 +89,27 @@ class ServiciosTest {
         Resultado<Mensaje> enviado = chatService.enviarMensaje(s1.getValor().getIdSala(), "srv_user_a", textoOriginal);
         assertTrue(enviado.exito());
 
-        Resultado<List<Mensaje>> historial = chatService.historial(s1.getValor().getIdSala());
+        Resultado<List<Mensaje>> historial = chatService.historial(s1.getValor().getIdSala(), "srv_user_a");
         assertTrue(historial.exito());
         assertEquals(1, historial.getValor().size());
         assertEquals(textoOriginal, historial.getValor().get(0).getContenido());
+    }
+
+    @Test
+    void usuarioNoMiembroNoPuedeEnviarNiLeerMensajes() {
+        authService.registrar("srv_user_a", "Emi A", "clave123");
+        authService.registrar("srv_user_b", "Emi B", "clave123");
+        authService.registrar("srv_user_c", "Emi C", "clave123");
+
+        Resultado<Sala> sala = chatService.obtenerOCrearChatDirecto("srv_user_a", "srv_user_b");
+        assertTrue(sala.exito());
+        int idSala = sala.getValor().getIdSala();
+        salasCreadas.add(idSala);
+
+        Resultado<Mensaje> envioNoMiembro = chatService.enviarMensaje(idSala, "srv_user_c", "Hola");
+        assertFalse(envioNoMiembro.exito());
+
+        Resultado<List<Mensaje>> lecturaNoMiembro = chatService.historial(idSala, "srv_user_c");
+        assertFalse(lecturaNoMiembro.exito());
     }
 }

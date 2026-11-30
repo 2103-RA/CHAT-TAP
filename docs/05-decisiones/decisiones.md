@@ -16,3 +16,5 @@
 | 12 | 2026-11-27 | Cifrar con AES y codificar en Base64 | AES produce bytes; Base64 los convierte en texto seguro                                                                |
 | 13 | 2026-11-27 | Borrar en cascada los mensajes de un usuario eliminado | Decisión simple para el proyecto                                                                                       |
 | 14 | 2026-11-28 | Cifrar mensajes con AES/CBC/PKCS5Padding (IV aleatorio) y codificar en Base64 | Garantiza texto ASCII seguro en una sola línea sin romper el separador  del protocolo de red y preserva UTF-8 y emojis |
+| 15 | 2026-11-29 | Abrir una conexión JDBC por operación en lugar de compartir una | Evita que varios hilos del servidor usen la misma conexión al mismo tiempo |
+| 16 | 2026-11-29 | Validar que el usuario pertenezca a la sala antes de enviar o leer mensajes | Evita que alguien escriba o lea conversaciones ajenas |

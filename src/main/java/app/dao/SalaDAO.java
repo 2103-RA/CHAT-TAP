@@ -159,6 +159,18 @@ public class SalaDAO implements Repositorio<Sala, Integer> {
         return Optional.empty();
     }
 
+    public boolean esMiembro(int idSala, String username) throws SQLException {
+        String sql = "SELECT 1 FROM miembros_sala WHERE sala_id = ? AND usuario_username = ?";
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idSala);
+            ps.setString(2, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     private Sala mapearSala(ResultSet rs) throws SQLException {
         Timestamp ts = rs.getTimestamp("fecha_creacion");
         LocalDateTime fecha = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();

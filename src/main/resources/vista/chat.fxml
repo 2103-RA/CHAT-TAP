@@ -35,6 +35,8 @@
             <HBox spacing="8">
                 <TextField fx:id="txtMensaje" promptText="Escribe un mensaje" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="btnEnviar" text="Enviar" onAction="#onEnviar"/>
+                <Button fx:id="btnAdjuntar" text="Adjuntar" onAction="#onAdjuntar"/>
+                <Button fx:id="btnDescargar" text="Descargar" onAction="#onDescargar"/>
             </HBox>
         </VBox>
     </center>

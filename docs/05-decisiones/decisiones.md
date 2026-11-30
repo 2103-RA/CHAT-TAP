@@ -19,3 +19,6 @@
 | 15 | 2026-11-29 | Abrir una conexión JDBC por operación en lugar de compartir una | Evita que varios hilos del servidor usen la misma conexión al mismo tiempo |
 | 16 | 2026-11-29 | Validar que el usuario pertenezca a la sala antes de enviar o leer mensajes | Evita que alguien escriba o lea conversaciones ajenas |
 | 17 | 2026-11-29 | Enviar contraseña en Base64 sin hash por socket y calcular SHA-1 en el servidor | Evita que el cliente dependa de la lógica de seguridad; en una red real se usaría TLS |
+| 18 | 2026-11-30 | Los archivos se guardan en disco con nombre UUID y se transmiten en Base64 dentro del protocolo | UUID evita colisiones de nombres; Base64 permite enviar binarios en una sola línea de texto |
+| 19 | 2026-11-30 | El límite de tamaño de archivos es de 2 MB | Cada archivo viaja completo en una sola línea del protocolo; un límite bajo evita saturar la conexión |
+| 20 | 2026-11-30 | Los archivos no se cifran, solo los mensajes de texto | El cifrado AES está diseñado para texto; los archivos ya van codificados en Base64 y no necesitan confidencialidad adicional en este proyecto académico |

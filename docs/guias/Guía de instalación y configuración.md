@@ -10,10 +10,10 @@
 ## 1. Base de datos
 
 1. Abre el panel de XAMPP y pulsa **Start** en MySQL.
-2. Entra a phpMyAdmin (`http://localhost/phpmyadmin`) y ve a la pestaña **SQL**.
+2. Entra a phpMyAdmin (`http://localhost/phpmyadmin`) y ve a la pestaña **SQL** o ingresar la ruta del archivo directamente en el **Shell** de XAMPP.
 3. Copia el contenido de `db/chat_db.sql`, pégalo y pulsa **Continuar**.
 
-El script borra la base `chat_db` si ya existe, así que cualquier dato anterior se pierde. Al terminar debes ver cuatro tablas: `usuario`, `sala`, `miembros_sala` y `mensaje`.
+El script crea `chat_db`, al terminar debes ver cuatro tablas: `usuario`, `sala`, `miembros_sala` y `mensaje`.
 
 ## 2. Archivo de configuración
 
@@ -65,4 +65,3 @@ Los archivos recibidos se guardan en la carpeta `archivos_recibidos/`, que se cr
 - Haz commits pequeños y con mensajes descriptivos.
 - Sube la rama y abre un Pull Request hacia `develop`.
 - Antes de empezar, sincroniza con `git pull origin develop`.
-- No subas `config.properties` ni contraseñas al repositorio.

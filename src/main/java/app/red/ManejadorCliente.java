@@ -1,8 +1,13 @@
 package app.red;
 
+import app.dao.SalaDAO;
+import app.dao.UsuarioDAO;
+import app.modelo.Mensaje;
 import app.modelo.Resultado;
+import app.modelo.Sala;
 import app.modelo.Usuario;
 import app.servicio.AutenticacionService;
+import app.servicio.ChatService;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -11,6 +16,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 
 public class ManejadorCliente implements Runnable {
 
@@ -19,6 +25,9 @@ public class ManejadorCliente implements Runnable {
     private final PrintWriter salida;
     private final Servidor servidor;
     private final AutenticacionService authService;
+    private final ChatService chatService = new ChatService();
+    private final SalaDAO salaDAO = new SalaDAO();
+    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private String username;
 
     public ManejadorCliente(Socket socket, Servidor servidor, AutenticacionService authService) throws IOException {
@@ -37,7 +46,7 @@ public class ManejadorCliente implements Runnable {
                 procesar(linea);
             }
         } catch (IOException e) {
-            // Cliente desconectado
+            System.err.println("Cliente desconectado: " + e.getMessage());
         } finally {
             cerrar();
         }
@@ -55,12 +64,103 @@ public class ManejadorCliente implements Runnable {
                 procesarLogin(paquete.getDatos());
             } else if (Protocolo.REGISTRO.equals(op)) {
                 procesarRegistro(paquete.getDatos());
+            } else if (username == null) {
+                enviarError("Operación no permitida sin login");
             } else {
-                enviarError("Operación no soportada");
+                procesarOperacion(op, paquete.getDatos());
             }
         } catch (IllegalArgumentException e) {
             enviarError("Formato inválido");
         }
+    }
+
+    private void procesarOperacion(String op, String datos) {
+        try {
+            if (Protocolo.USUARIOS.equals(op)) {
+                enviarRespuesta(listarUsuarios());
+            } else if (Protocolo.CONTACTOS.equals(op)) {
+                enviarRespuesta(listarContactos());
+            } else if (Protocolo.CHAT_DIRECTO.equals(op)) {
+                chatDirecto(Protocolo.decodificar(datos));
+            } else if (Protocolo.MSG.equals(op)) {
+                enviarMensaje(datos);
+            } else {
+                enviarError("Operación no soportada");
+            }
+        } catch (SQLException e) {
+            enviarError("Error de base de datos: " + e.getMessage());
+        }
+    }
+
+    private String listarUsuarios() throws SQLException {
+        StringBuilder sb = new StringBuilder();
+        for (Usuario u : usuarioDAO.listarTodos()) {
+            if (!u.getUsername().equals(username)) {
+                if (sb.length() > 0) {
+                    sb.append(";");
+                }
+                sb.append(u.getUsername()).append(",").append(u.getNombreUsuario());
+            }
+        }
+        return sb.toString();
+    }
+
+    private String listarContactos() throws SQLException {
+        StringBuilder sb = new StringBuilder();
+        for (Sala sala : salaDAO.listarSalasDeUsuario(username)) {
+            if (sala.isEsGrupo()) {
+                continue;
+            }
+            for (Usuario m : salaDAO.listarMiembros(sala.getIdSala())) {
+                if (!m.getUsername().equals(username)) {
+                    if (sb.length() > 0) {
+                        sb.append(";");
+                    }
+                    sb.append(sala.getIdSala()).append(",")
+                            .append(m.getUsername()).append(",")
+                            .append(m.getNombreUsuario());
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private void chatDirecto(String usernameDestino) {
+        Resultado<Sala> res = chatService.obtenerOCrearChatDirecto(username, usernameDestino);
+        if (res.exito()) {
+            enviarRespuesta("OK|" + res.getValor().getIdSala());
+        } else {
+            enviarError(res.getError());
+        }
+    }
+
+    private void enviarMensaje(String datos) throws SQLException {
+        String[] partes = datos.split("\\|", 2);
+        if (partes.length < 2) {
+            enviarError("Datos de mensaje inválidos");
+            return;
+        }
+
+        int idSala = Integer.parseInt(partes[0]);
+        String textoCodificado = partes[1];
+        String textoPlano = Protocolo.decodificar(textoCodificado);
+
+        Resultado<Mensaje> res = chatService.enviarMensaje(idSala, username, textoPlano);
+        if (!res.exito()) {
+            enviarError(res.getError());
+            return;
+        }
+
+        String payload = idSala + Protocolo.SEPARADOR + username + Protocolo.SEPARADOR + textoCodificado;
+        String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_MENSAJE, payload));
+
+        for (Usuario m : salaDAO.listarMiembros(idSala)) {
+            if (!m.getUsername().equals(username) && servidor.estaConectado(m.getUsername())) {
+                servidor.enviarA(m.getUsername(), linea);
+            }
+        }
+
+        enviarRespuesta("OK");
     }
 
     private void procesarLogin(String datos) {

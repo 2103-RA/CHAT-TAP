@@ -5,13 +5,14 @@
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="app.controlador.ChatController">
+            fx:controller="app.controlador.ChatController"
+            stylesheets="@../estilos/estilos.css">
     <top>
-        <HBox alignment="CENTER_LEFT" spacing="10">
+        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="barra-superior">
             <padding>
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
-            <Label fx:id="lblUsuario" text="Sesión" style="-fx-font-weight: bold;"/>
+            <Label fx:id="lblUsuario" text="Sesión" styleClass="subtitulo"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Button text="Cerrar sesión" onAction="#onCerrarSesion"/>
         </HBox>
@@ -31,8 +32,8 @@
             <padding>
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
-            <TextArea fx:id="txtConversacion" VBox.vgrow="ALWAYS" wrapText="true"/>
-            <HBox spacing="8">
+            <TextArea fx:id="txtConversacion" VBox.vgrow="ALWAYS" wrapText="true" styleClass="conversacion"/>
+            <HBox spacing="8" styleClass="pie-chat">
                 <TextField fx:id="txtMensaje" promptText="Escribe un mensaje" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="btnEnviar" text="Enviar" onAction="#onEnviar"/>
                 <Button fx:id="btnAdjuntar" text="Adjuntar" onAction="#onAdjuntar"/>

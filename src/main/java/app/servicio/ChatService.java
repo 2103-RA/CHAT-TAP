@@ -117,6 +117,9 @@ public class ChatService {
             if (salaDAO.buscarPorId(idSala).isEmpty()) {
                 return Resultado.fallo("La sala no existe.");
             }
+            if (!salaDAO.esMiembro(idSala, remitente.trim())) {
+                return Resultado.fallo("No perteneces a esta sala.");
+            }
 
             String textoCifrado = Cifrado.cifrarAes(texto);
             Mensaje guardado = mensajeDAO.guardar(
@@ -138,12 +141,18 @@ public class ChatService {
         }
     }
 
-    public Resultado<List<Mensaje>> historial(int idSala) {
+    public Resultado<List<Mensaje>> historial(int idSala, String solicitante) {
         if (idSala <= 0) {
             return Resultado.fallo("Sala inválida.");
         }
+        if (solicitante == null || solicitante.isBlank()) {
+            return Resultado.fallo("El solicitante es obligatorio.");
+        }
 
         try {
+            if (!salaDAO.esMiembro(idSala, solicitante.trim())) {
+                return Resultado.fallo("No perteneces a esta sala.");
+            }
             List<Mensaje> cifrados = mensajeDAO.listarPorSala(idSala);
             List<Mensaje> descifrados = new ArrayList<>(cifrados.size());
 

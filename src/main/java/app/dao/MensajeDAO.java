@@ -19,8 +19,8 @@ public class MensajeDAO implements Repositorio<Mensaje, Integer> {
     @Override
     public Mensaje guardar(Mensaje mensaje) throws SQLException {
         String sql = "INSERT INTO mensaje (sala_id, remitente_username, contenido, tipo) VALUES (?, ?, ?, ?)";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, mensaje.getIdSala());
             ps.setString(2, mensaje.getRemitenteUsername());
             ps.setString(3, mensaje.getContenido());
@@ -41,8 +41,8 @@ public class MensajeDAO implements Repositorio<Mensaje, Integer> {
     public Optional<Mensaje> buscarPorId(Integer idMensaje) throws SQLException {
         String sql = "SELECT id_mensaje, sala_id, remitente_username, contenido, tipo, fecha_envio " +
                 "FROM mensaje WHERE id_mensaje = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idMensaje);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -58,8 +58,8 @@ public class MensajeDAO implements Repositorio<Mensaje, Integer> {
         String sql = "SELECT id_mensaje, sala_id, remitente_username, contenido, tipo, fecha_envio " +
                 "FROM mensaje ORDER BY fecha_envio ASC";
         List<Mensaje> mensajes = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 mensajes.add(mapearMensaje(rs));
@@ -71,8 +71,8 @@ public class MensajeDAO implements Repositorio<Mensaje, Integer> {
     @Override
     public boolean eliminar(Integer idMensaje) throws SQLException {
         String sql = "DELETE FROM mensaje WHERE id_mensaje = ?";
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idMensaje);
             return ps.executeUpdate() > 0;
         }
@@ -82,8 +82,8 @@ public class MensajeDAO implements Repositorio<Mensaje, Integer> {
         String sql = "SELECT id_mensaje, sala_id, remitente_username, contenido, tipo, fecha_envio " +
                 "FROM mensaje WHERE sala_id = ? ORDER BY fecha_envio ASC, id_mensaje ASC";
         List<Mensaje> mensajes = new ArrayList<>();
-        Connection conn = Conexion.getInstancia().getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = Conexion.getInstancia().nuevaConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSala);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

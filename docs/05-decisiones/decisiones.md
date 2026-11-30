@@ -22,3 +22,4 @@
 | 18 | 2026-11-30 | Los archivos se guardan en disco con nombre UUID y se transmiten en Base64 dentro del protocolo | UUID evita colisiones de nombres; Base64 permite enviar binarios en una sola línea de texto |
 | 19 | 2026-11-30 | El límite de tamaño de archivos es de 2 MB | Cada archivo viaja completo en una sola línea del protocolo; un límite bajo evita saturar la conexión |
 | 20 | 2026-11-30 | Los archivos no se cifran, solo los mensajes de texto | El cifrado AES está diseñado para texto; los archivos ya van codificados en Base64 y no necesitan confidencialidad adicional en este proyecto académico |
+| 21 | 2026-11-30 | No implementar el patrón Strategy | Ya se cumplen cuatro patrones (Singleton, DAO, Factory Method y Observer); agregar Strategy no aportaba claridad al proyecto |

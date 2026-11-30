@@ -21,7 +21,7 @@ Aplicación de chat multiusuario de escritorio. Los usuarios inician sesión, cr
 
 - **RNF01.** La interfaz se construye con JavaFX.
 - **RNF02.** La arquitectura sigue el patrón MVC.
-- **RNF03.** La información se guarda en MariaDB (XAMPP).
+- **RNF03.** La información se guarda en MySQL (MariaDB).
 - **RNF04.** El código se versiona con Git y GitHub.
 - **RNF05.** El proyecto aplica al menos 4 patrones de diseño.
 
@@ -38,4 +38,4 @@ Aplicación de chat multiusuario de escritorio. Los usuarios inician sesión, cr
 
 Incluye: chat en tiempo real entre usuarios conectados, persistencia en base de datos y envío de archivos.
 
-No incluye: cifrado de mensajes, videollamadas ni notificaciones fuera de la aplicación.
+No incluye: cifrado de archivos, videollamadas ni notificaciones fuera de la aplicación.

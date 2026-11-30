@@ -175,4 +175,75 @@ public class ChatService {
             return Resultado.fallo("Error al consultar historial: " + e.getMessage());
         }
     }
+
+    /**
+     * Registra un mensaje de tipo ARCHIVO en la base de datos.
+     * El contenido se guarda como {@code nombreOriginal|nombreGuardado}.
+     * Los archivos NO se cifran.
+     *
+     * @param idSala         sala donde se envía el archivo
+     * @param remitente      username del remitente
+     * @param nombreOriginal nombre original del archivo
+     * @param nombreGuardado nombre UUID asignado en disco
+     * @return resultado con el mensaje guardado
+     */
+    public Resultado<Mensaje> registrarArchivo(int idSala, String remitente,
+                                               String nombreOriginal, String nombreGuardado) {
+        if (idSala <= 0) {
+            return Resultado.fallo("Sala inválida.");
+        }
+        if (remitente == null || remitente.isBlank()) {
+            return Resultado.fallo("El remitente es obligatorio.");
+        }
+
+        try {
+            if (salaDAO.buscarPorId(idSala).isEmpty()) {
+                return Resultado.fallo("La sala no existe.");
+            }
+            if (!salaDAO.esMiembro(idSala, remitente.trim())) {
+                return Resultado.fallo("No perteneces a esta sala.");
+            }
+
+            String contenido = nombreOriginal + "|" + nombreGuardado;
+            Mensaje guardado = mensajeDAO.guardar(
+                    new Mensaje(0, idSala, remitente.trim(), contenido, TipoMensaje.ARCHIVO, LocalDateTime.now())
+            );
+            return Resultado.ok(guardado);
+        } catch (SQLException e) {
+            return Resultado.fallo("Error al registrar archivo: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Busca un mensaje de tipo ARCHIVO y verifica que el solicitante
+     * pertenezca a la sala correspondiente.
+     *
+     * @param idMensaje   identificador del mensaje
+     * @param solicitante username del usuario que quiere descargar
+     * @return resultado con el mensaje encontrado
+     */
+    public Resultado<Mensaje> obtenerArchivo(int idMensaje, String solicitante) {
+        if (solicitante == null || solicitante.isBlank()) {
+            return Resultado.fallo("El solicitante es obligatorio.");
+        }
+
+        try {
+            Optional<Mensaje> opt = mensajeDAO.buscarPorId(idMensaje);
+            if (opt.isEmpty()) {
+                return Resultado.fallo("Mensaje no encontrado.");
+            }
+
+            Mensaje mensaje = opt.get();
+            if (mensaje.getTipo() != TipoMensaje.ARCHIVO) {
+                return Resultado.fallo("El mensaje no es un archivo.");
+            }
+            if (!salaDAO.esMiembro(mensaje.getIdSala(), solicitante.trim())) {
+                return Resultado.fallo("No perteneces a esta sala.");
+            }
+
+            return Resultado.ok(mensaje);
+        } catch (SQLException e) {
+            return Resultado.fallo("Error al obtener archivo: " + e.getMessage());
+        }
+    }
 }

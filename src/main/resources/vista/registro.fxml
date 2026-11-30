@@ -9,12 +9,13 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox alignment="CENTER" spacing="12" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="app.controlador.RegistroController">
+      fx:controller="app.controlador.RegistroController"
+      stylesheets="@../estilos/estilos.css">
     <padding>
         <Insets top="30" right="40" bottom="30" left="40"/>
     </padding>
 
-    <Label text="Crear cuenta" style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+    <Label text="Crear cuenta" styleClass="titulo"/>
 
     <TextField fx:id="txtUsuario" promptText="Usuario" maxWidth="260"/>
     <TextField fx:id="txtNombre" promptText="Nombre visible" maxWidth="260"/>
@@ -23,7 +24,7 @@
 
     <Button fx:id="btnRegistrar" text="Registrarse" onAction="#onRegistrar" defaultButton="true" prefWidth="260"/>
 
-    <Label fx:id="lblError" textFill="red" wrapText="true" maxWidth="260"/>
+    <Label fx:id="lblError" styleClass="mensaje-error" wrapText="true" maxWidth="260"/>
 
-    <Hyperlink text="Ya tengo cuenta, volver a iniciar sesión" onAction="#onIrALogin"/>
+    <Hyperlink text="Ya tengo cuenta, volver a iniciar sesión" styleClass="enlace" onAction="#onIrALogin"/>
 </VBox>

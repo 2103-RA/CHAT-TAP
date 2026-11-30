@@ -5,7 +5,7 @@ Sistema de chat multiusuario cliente-servidor desarrollado en Java, con interfaz
 ## Integrantes
 
 - Raúl Alejandro Anaya Martínez
-- Emiliano Sauz
+- Emiliano Sauz García
 
 ## Materia
 

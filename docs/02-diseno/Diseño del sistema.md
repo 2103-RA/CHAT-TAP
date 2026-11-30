@@ -10,16 +10,8 @@
 
 Flujo: la vista envía una acción al controlador → el controlador llama al modelo → el modelo notifica a la vista.
 
-## Diagrama de clases (resumen)
 
-```
-Usuario 1 ---- * Mensaje * ---- 1 Sala
-Sala * ---- * Usuario   (tabla de integrantes)
-Mensaje
-  - tipo: TEXTO | ARCHIVO
-```
 
-# Diseño del sistema
 
 ## Arquitectura
 

@@ -1,39 +1,44 @@
 # Patrones de diseño aplicados
 
+Este documento describe los cuatro patrones que existen en el código de la rama `feature/archivos`. La ubicación de cada uno está en [ubicacion-en-codigo.md](ubicacion-en-codigo.md).
+
 ## Resumen
 
-| Patrón | Clase o clases | Problema que resuelve |
+| Patrón | Dónde se aplica | Qué resuelve |
 |---|---|---|
-| Singleton | `app.dao.Conexion` | Guardar la configuración de la base de datos en un solo punto. |
-| DAO | `UsuarioDAO`, `SalaDAO`, `MensajeDAO` | Separar el SQL del resto del programa. |
-| Factory Method | `app.modelo.MensajeFactory` | Crear mensajes de tipo TEXTO o ARCHIVO desde un solo lugar. |
-| Observer | `app.red.ObservadorMensajes`, `app.red.Cliente` y los controladores de JavaFX | Actualizar la pantalla cuando llega un dato desde el servidor. |
+| MVC | Interfaz gráfica (`vista`, `controlador`) y modelo de datos | Separa lo que se ve, lo que responde a las acciones y los datos. |
+| Singleton | `app.dao.Conexion` | Guarda una sola configuración de conexión a la base de datos. |
+| DAO | `UsuarioDAO`, `SalaDAO`, `MensajeDAO` | Separa el SQL del resto del programa. |
+| Observer | `app.red.Cliente` con `ObservadorMensajes` | Avisa a las pantallas cuando llega un mensaje de red. |
 
-Se aplican cuatro patrones, que es el mínimo que pide el proyecto. Se consideró también Strategy para validar datos, pero se descartó porque las validaciones ya están claras en los servicios y agregar una interfaz solo complicaba el código.
+## MVC
+
+El proyecto separa tres partes:
+
+- **Modelo**: las clases de datos (`Usuario`, `Sala`, `Mensaje`, `TipoMensaje`) y las reglas de negocio de los servicios (`AutenticacionService`, `ChatService`, `GestorArchivos`), que consultan a la base mediante los DAO.
+- **Vista**: los archivos FXML de `src/main/resources/vista` (`login.fxml`, `registro.fxml`, `chat.fxml`). Solo describen la pantalla.
+- **Controlador**: las clases de `app.controlador`. Reciben las acciones del usuario, envían la operación al servidor por medio de `Main.getCliente()` y actualizan la vista cuando llega la respuesta.
+
+Las pantallas no acceden a la base de datos. Ninguno de los controladores importa un DAO. Hay una excepción pequeña: `ChatController` importa `GestorArchivos` para leer y escribir archivos en la computadora del usuario al adjuntar o descargar. Es una decisión práctica y se puede documentar como tal.
 
 ## Singleton
 
-`Conexion` tiene un constructor privado y un método `getInstancia()`, que devuelve siempre el mismo objeto. Ese objeto guarda la configuración (`db.url`, `db.user` y `db.password`) leída de `config.properties`.
+`Conexion` tiene un constructor privado y el método `getInstancia()`, que es `synchronized`. Así, todos los DAO piden la configuración por el mismo punto.
 
-El Singleton no comparte una conexión. Cada operación de los DAO pide una conexión nueva con `nuevaConexion()` y la cierra al terminar. Así, varios hilos del servidor no usan la misma conexión al mismo tiempo.
+Lo que el singleton guarda es la configuración (URL, usuario y contraseña). No guarda una conexión abierta. Cada operación llama a `nuevaConexion()` y cierra su conexión al terminar con `try-with-resources` (decisión 15). Esto evita que varios hilos del servidor compartan una misma conexión JDBC.
 
 ## DAO
 
-Cada entidad tiene su propia clase DAO dentro de `app.dao`:
-- `UsuarioDAO` para `usuario`.
-- `SalaDAO` para `sala` y `miembros_sala`.
-- `MensajeDAO` para `mensaje`.
+Cada entidad tiene su DAO: `UsuarioDAO`, `SalaDAO` y `MensajeDAO`. Todo el SQL está en esas clases. El resto del sistema trabaja con objetos `Usuario`, `Sala` y `Mensaje`.
 
-Todas las consultas usan `PreparedStatement`, lo que evita inyección SQL. Los DAO devuelven objetos de `app.modelo`, así que el resto del programa no trabaja con `ResultSet`.
-
-## Factory Method
-
-`MensajeFactory.crear(tipo, idSala, remitente, contenido)` recibe el tipo de mensaje y devuelve un objeto `Mensaje` listo para guardarse. Para `TEXTO`, el contenido se cifra antes de guardarse. Para `ARCHIVO`, el contenido es el nombre original y el nombre guardado en el servidor, separados por `|`.
-
-Quien llama a la fábrica no decide cómo se arma cada tipo de mensaje.
+Los tres implementan la interfaz genérica `Repositorio<T, ID>`, que define las operaciones básicas. El parámetro `ID` cambia según la entidad: `String` para usuarios (el `username`) e `Integer` para salas y mensajes.
 
 ## Observer
 
-- `ObservadorMensajes` es la interfaz con dos métodos: `alRecibir(PaqueteRed<String>)` y `alDesconectar()`.
-- `Cliente` es quien emite los eventos. Guarda la lista de observadores y avisa a cada uno cuando llega una línea del servidor o cuando se pierde la conexión.
-- `LoginController`, `RegistroController` y `ChatController` implementan la interfaz. Se suscriben al entrar a su pantalla y se dan de baja con `quitarObservador` antes de cambiar de escena. Así una pantalla no reacciona a respuestas que no le corresponden.
+Este patrón une la red con las pantallas.
+
+- `Cliente` guarda la lista de observadores en un `CopyOnWriteArrayList`, que permite agregar o quitar observadores mientras el hilo de escucha los recorre.
+- Cuando llega una línea del servidor, `Cliente` avisa a cada observador con `alRecibir(PaqueteRed)`.
+- Los observadores son `LoginController`, `RegistroController` y `ChatController`. Cada uno se suscribe al entrar a su pantalla.
+- Cada controlador se da de baja antes de cambiar de escena. Si no lo hiciera, la pantalla anterior seguiría recibiendo mensajes. Este problema apareció en el login y se corrigió en el commit `4a61940`.
+- Como la red llama desde otro hilo, cada controlador actualiza la interfaz dentro de `Platform.runLater(...)`.

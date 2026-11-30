@@ -51,6 +51,7 @@ public class LoginController implements ObservadorMensajes {
 
     @FXML
     private void onIrARegistro() {
+        Main.getCliente().quitarObservador(this);
         Main.cambiarEscena("/vista/registro.fxml", "CHAT TAP - Registro");
     }
 

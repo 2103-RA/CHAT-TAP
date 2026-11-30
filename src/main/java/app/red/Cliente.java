@@ -58,6 +58,10 @@ public class Cliente {
         }
     }
 
+    public void quitarObservador(ObservadorMensajes observador) {//para que no se cicle el login
+        observadores.remove(observador);
+    }
+
     public void desconectar() {
         try {
             if (socket != null && !socket.isClosed()) {

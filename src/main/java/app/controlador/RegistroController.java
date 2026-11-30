@@ -68,6 +68,7 @@ public class RegistroController implements ObservadorMensajes {
 
     @FXML
     private void onIrALogin() {
+        Main.getCliente().quitarObservador(this);
         Main.cambiarEscena("/vista/login.fxml", "CHAT TAP - Iniciar sesión");
     }
 
@@ -82,6 +83,7 @@ public class RegistroController implements ObservadorMensajes {
                     alerta.setHeaderText(null);
                     alerta.setContentText("Cuenta creada correctamente. Ya puedes iniciar sesión.");
                     alerta.showAndWait();
+                    Main.getCliente().quitarObservador(this);
                     Main.cambiarEscena("/vista/login.fxml", "CHAT TAP - Iniciar sesión");
                 }
             } else if (Protocolo.ERROR.equals(paquete.getOperacion())) {

@@ -8,16 +8,24 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,6 +36,9 @@ public class ChatController implements ObservadorMensajes {
 
     @FXML
     private Button btnNuevoChat;
+
+    @FXML
+    private Button btnNuevoGrupo;
 
     @FXML
     private Button btnEnviar;
@@ -45,6 +56,7 @@ public class ChatController implements ObservadorMensajes {
     private final Map<Integer, String> conversaciones = new HashMap<>();
     private Contacto contactoActual;
     private String esperando = "";
+    private boolean creandoGrupo = false;
     private String pendienteUsername;
     private String pendienteNombre;
 
@@ -71,6 +83,14 @@ public class ChatController implements ObservadorMensajes {
 
     @FXML
     private void onNuevoChat() {
+        creandoGrupo = false;
+        esperando = Protocolo.USUARIOS;
+        enviar(Protocolo.USUARIOS, "");
+    }
+
+    @FXML
+    private void onNuevoGrupo() {
+        creandoGrupo = true;
         esperando = Protocolo.USUARIOS;
         enviar(Protocolo.USUARIOS, "");
     }
@@ -106,6 +126,8 @@ public class ChatController implements ObservadorMensajes {
             String operacion = paquete.getOperacion();
             if (Protocolo.NUEVO_MENSAJE.equals(operacion)) {
                 recibirMensaje(paquete.getDatos());
+            } else if (Protocolo.NUEVO_GRUPO.equals(operacion)) {
+                recibirNuevoGrupo(paquete.getDatos());
             } else if (Protocolo.ERROR.equals(operacion)) {
                 esperando = "";
                 mostrarAlerta(Protocolo.decodificar(paquete.getDatos()));
@@ -121,6 +143,7 @@ public class ChatController implements ObservadorMensajes {
             mostrarAlerta("Se perdió la conexión con el servidor");
             btnEnviar.setDisable(true);
             btnNuevoChat.setDisable(true);
+            btnNuevoGrupo.setDisable(true);
         });
     }
 
@@ -135,6 +158,16 @@ public class ChatController implements ObservadorMensajes {
         agregarAConversacion(idSala, remitente + ": " + texto);
     }
 
+    private void recibirNuevoGrupo(String datos) {
+        String[] partes = datos.split("\\|", 2);
+        if (partes.length < 2) {
+            return;
+        }
+        int idSala = Integer.parseInt(partes[0]);
+        String nombreGrupo = Protocolo.decodificar(partes[1]);
+        agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo);
+    }
+
     private void procesarRespuesta(String texto) {
         String operacion = esperando;
         esperando = "";
@@ -142,9 +175,15 @@ public class ChatController implements ObservadorMensajes {
         if (Protocolo.CONTACTOS.equals(operacion)) {
             cargarContactos(texto);
         } else if (Protocolo.USUARIOS.equals(operacion)) {
-            mostrarUsuarios(texto);
+            if (creandoGrupo) {
+                mostrarDialogoNuevoGrupo(texto);
+            } else {
+                mostrarUsuarios(texto);
+            }
         } else if (Protocolo.CHAT_DIRECTO.equals(operacion)) {
             abrirChat(texto);
+        } else if (Protocolo.CREAR_GRUPO.equals(operacion)) {
+            abrirGrupo(texto);
         }
     }
 
@@ -188,24 +227,99 @@ public class ChatController implements ObservadorMensajes {
         });
     }
 
+    private void mostrarDialogoNuevoGrupo(String texto) {
+        if (texto.isBlank()) {
+            mostrarAlerta("No hay otros usuarios registrados para crear un grupo.");
+            return;
+        }
+
+        Dialog<ButtonType> dialogo = new Dialog<>();
+        dialogo.setTitle("Nuevo grupo");
+        dialogo.setHeaderText("Escribe el nombre del grupo y selecciona los integrantes");
+        dialogo.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        TextField txtNombreGrupo = new TextField();
+        txtNombreGrupo.setPromptText("Nombre del grupo");
+
+        VBox listaChecks = new VBox(6);
+        List<CheckBox> checkBoxes = new ArrayList<>();
+        for (String item : texto.split(";")) {
+            String[] p = item.split(",", 2);
+            if (p.length == 2) {
+                CheckBox cb = new CheckBox(p[1] + " (" + p[0] + ")");
+                cb.setUserData(p[0]);
+                checkBoxes.add(cb);
+                listaChecks.getChildren().add(cb);
+            }
+        }
+
+        ScrollPane scroll = new ScrollPane(listaChecks);
+        scroll.setFitToWidth(true);
+        scroll.setPrefHeight(160);
+
+        VBox contenido = new VBox(10, new Label("Nombre:"), txtNombreGrupo, new Label("Integrantes:"), scroll);
+        contenido.setPadding(new Insets(10));
+        dialogo.getDialogPane().setContent(contenido);
+
+        Optional<ButtonType> resultado = dialogo.showAndWait();
+        if (resultado.isPresent() && resultado.get() == ButtonType.OK) {
+            String nombreGrupo = txtNombreGrupo.getText().trim();
+            List<String> seleccionados = new ArrayList<>();
+            for (CheckBox cb : checkBoxes) {
+                if (cb.isSelected()) {
+                    seleccionados.add((String) cb.getUserData());
+                }
+            }
+
+            if (nombreGrupo.isEmpty()) {
+                mostrarAlerta("Debes escribir un nombre para el grupo.");
+                return;
+            }
+            if (seleccionados.isEmpty()) {
+                mostrarAlerta("Debes seleccionar al menos un integrante.");
+                return;
+            }
+
+            String datos = Protocolo.codificar(nombreGrupo) + Protocolo.SEPARADOR + String.join(",", seleccionados);
+            esperando = Protocolo.CREAR_GRUPO;
+            enviar(Protocolo.CREAR_GRUPO, datos);
+        }
+    }
+
     private void abrirChat(String texto) {
         if (!texto.startsWith("OK|")) {
             mostrarAlerta(texto);
             return;
         }
         int idSala = Integer.parseInt(texto.substring(3));
+        Contacto encontrado = agregarContactoSiNoExiste(idSala, pendienteUsername, pendienteNombre);
+        lstContactos.getSelectionModel().select(encontrado);
+    }
 
-        Contacto encontrado = null;
+    private void abrirGrupo(String texto) {
+        if (!texto.startsWith("OK|")) {
+            mostrarAlerta(texto);
+            return;
+        }
+        String[] partes = texto.split("\\|", 3);
+        if (partes.length < 3) {
+            return;
+        }
+        int idSala = Integer.parseInt(partes[1]);
+        String nombreGrupo = partes[2];
+        Contacto encontrado = agregarContactoSiNoExiste(idSala, "GRUPO", nombreGrupo);
+        lstContactos.getSelectionModel().select(encontrado);
+    }
+
+    private Contacto agregarContactoSiNoExiste(int idSala, String username, String nombre) {
         for (Contacto c : contactos) {
             if (c.idSala == idSala) {
-                encontrado = c;
+                return c;
             }
         }
-        if (encontrado == null) {
-            encontrado = new Contacto(idSala, pendienteUsername, pendienteNombre);
-            contactos.add(encontrado);
-        }
-        lstContactos.getSelectionModel().select(encontrado);
+        Contacto nuevo = new Contacto(idSala, username, nombre);
+        contactos.add(nuevo);
+        return nuevo;
     }
 
     private void agregarAConversacion(int idSala, String linea) {

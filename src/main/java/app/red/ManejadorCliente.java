@@ -8,6 +8,7 @@ import app.modelo.Sala;
 import app.modelo.Usuario;
 import app.servicio.AutenticacionService;
 import app.servicio.ChatService;
+import app.servicio.GestorArchivos;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 import java.time.format.DateTimeFormatter;
@@ -31,6 +33,7 @@ public class ManejadorCliente implements Runnable {
     private final Servidor servidor;
     private final AutenticacionService authService;
     private final ChatService chatService = new ChatService();
+    private final GestorArchivos gestorArchivos = new GestorArchivos();
     private final SalaDAO salaDAO = new SalaDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private String username;
@@ -95,6 +98,10 @@ public class ManejadorCliente implements Runnable {
                 salaDAO.marcarComoLeida(Integer.parseInt(datos.trim()), username);
             } else if (Protocolo.MSG.equals(op)) {
                 enviarMensaje(datos);
+            } else if (Protocolo.SUBIR_ARCHIVO.equals(op)) {
+                subirArchivo(datos);
+            } else if (Protocolo.DESCARGAR.equals(op)) {
+                descargarArchivo(datos);
             } else {
                 enviarError("Operación no soportada");
             }
@@ -213,7 +220,9 @@ public class ManejadorCliente implements Runnable {
             }
             String autor = m.getRemitenteUsername().equals(username) ? "Tú" : m.getRemitenteUsername();
             String fecha = m.getFechaEnvio() != null ? m.getFechaEnvio().format(fmt) : "";
-            sb.append(autor).append(",")
+            sb.append(m.getIdMensaje()).append(",")
+                    .append(m.getTipo().name()).append(",")
+                    .append(autor).append(",")
                     .append(fecha).append(",")
                     .append(Protocolo.codificar(m.getContenido()));
         }
@@ -241,14 +250,93 @@ public class ManejadorCliente implements Runnable {
 
         String payload = idSala + Protocolo.SEPARADOR + username + Protocolo.SEPARADOR + textoCodificado;
         String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_MENSAJE, payload));
+        notificarMiembros(idSala, linea);
 
+        enviarRespuesta("OK");
+    }
+
+    private void subirArchivo(String datos) {
+        try {
+            String[] partes = datos.split("\\|", 3);
+            if (partes.length < 3) {
+                enviarError("Datos de archivo inválidos");
+                return;
+            }
+
+            int idSala = Integer.parseInt(partes[0]);
+            String nombreCodificado = partes[1];
+            String base64Bytes = partes[2];
+
+            String nombreOriginal = Protocolo.decodificar(nombreCodificado);
+            nombreOriginal = GestorArchivos.limpiarNombre(nombreOriginal);
+
+            byte[] bytesArchivo = Base64.getDecoder().decode(base64Bytes);
+
+            if (!GestorArchivos.tamanoPermitido(bytesArchivo.length)) {
+                enviarError("El archivo excede el límite de 2 MB");
+                return;
+            }
+
+            String nombreGuardado = gestorArchivos.guardar(nombreOriginal, bytesArchivo);
+
+            Resultado<Mensaje> res = chatService.registrarArchivo(idSala, username, nombreOriginal, nombreGuardado);
+            if (!res.exito()) {
+                enviarError(res.getError());
+                return;
+            }
+
+            salaDAO.marcarComoLeida(idSala, username);
+
+            int idMensaje = res.getValor().getIdMensaje();
+            String payload = idSala + Protocolo.SEPARADOR + username + Protocolo.SEPARADOR
+                    + idMensaje + Protocolo.SEPARADOR + nombreCodificado;
+            String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_ARCHIVO, payload));
+            notificarMiembros(idSala, linea);
+
+            enviarRespuesta("OK|" + idMensaje);
+        } catch (Exception e) {
+            enviarError("Error al subir archivo: " + e.getMessage());
+        }
+    }
+
+    private void descargarArchivo(String datos) {
+        try {
+            int idMensaje = Integer.parseInt(datos.trim());
+
+            Resultado<Mensaje> res = chatService.obtenerArchivo(idMensaje, username);
+            if (!res.exito()) {
+                enviarError(res.getError());
+                return;
+            }
+
+            Mensaje mensaje = res.getValor();
+            String contenido = mensaje.getContenido();
+            String[] partesCont = contenido.split("\\|", 2);
+            if (partesCont.length < 2) {
+                enviarError("Formato de archivo inválido");
+                return;
+            }
+
+            String nombreOriginal = partesCont[0];
+            String nombreGuardado = partesCont[1];
+
+            byte[] bytesArchivo = gestorArchivos.leer(nombreGuardado);
+            String base64 = Base64.getEncoder().encodeToString(bytesArchivo);
+
+            enviarRespuesta(nombreOriginal + "|" + base64);
+        } catch (NumberFormatException e) {
+            enviarError("ID de mensaje inválido");
+        } catch (Exception e) {
+            enviarError("Error al descargar archivo: " + e.getMessage());
+        }
+    }
+
+    private void notificarMiembros(int idSala, String linea) throws SQLException {
         for (Usuario m : salaDAO.listarMiembros(idSala)) {
             if (!m.getUsername().equals(username) && servidor.estaConectado(m.getUsername())) {
                 servidor.enviarA(m.getUsername(), linea);
             }
         }
-
-        enviarRespuesta("OK");
     }
 
     private void procesarLogin(String datos) {

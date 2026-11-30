@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400" font-family="Arial, sans-serif">
+  <rect x="1" y="1" width="598" height="398" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="300" y="45" text-anchor="middle" font-size="22" font-weight="bold" fill="#000000">Nuevo grupo</text>
+  <text x="60" y="95" font-size="14" fill="#000000">Nombre del grupo</text>
+  <rect x="60" y="105" width="480" height="34" fill="none" stroke="#000000"/>
+  <text x="60" y="165" font-size="14" fill="#000000">Integrantes</text>
+  <rect x="60" y="175" width="480" height="120" fill="none" stroke="#000000"/>
+  <rect x="75" y="190" width="14" height="14" fill="none" stroke="#000000"/>
+  <text x="100" y="202" font-size="13" fill="#000000">Ana (ana_01)</text>
+  <rect x="75" y="220" width="14" height="14" fill="none" stroke="#000000"/>
+  <text x="100" y="232" font-size="13" fill="#000000">Luis (luis_22)</text>
+  <rect x="75" y="250" width="14" height="14" fill="none" stroke="#000000"/>
+  <text x="100" y="262" font-size="13" fill="#000000">María (maria_t)</text>
+  <rect x="330" y="325" width="100" height="36" fill="none" stroke="#000000"/>
+  <text x="380" y="348" text-anchor="middle" font-size="14" fill="#000000">Crear</text>
+  <rect x="440" y="325" width="100" height="36" fill="none" stroke="#000000"/>
+  <text x="490" y="348" text-anchor="middle" font-size="14" fill="#000000">Cancelar</text>
+</svg>

@@ -4,6 +4,7 @@ import app.Main;
 import app.red.ObservadorMensajes;
 import app.red.PaqueteRed;
 import app.red.Protocolo;
+import app.servicio.GestorArchivos;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -21,10 +22,15 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +54,12 @@ public class ChatController implements ObservadorMensajes {
     private Button btnEnviar;
 
     @FXML
+    private Button btnAdjuntar;
+
+    @FXML
+    private Button btnDescargar;
+
+    @FXML
     private ListView<Contacto> lstContactos;
 
     @FXML
@@ -58,6 +70,7 @@ public class ChatController implements ObservadorMensajes {
 
     private final ObservableList<Contacto> contactos = FXCollections.observableArrayList();
     private final Map<Integer, String> conversaciones = new HashMap<>();
+    private final Map<Integer, List<Archivo>> archivos = new HashMap<>();
     private Contacto contactoActual;
     private int salaHistorialSolicitada = -1;
     private String esperando = "";
@@ -120,6 +133,80 @@ public class ChatController implements ObservadorMensajes {
     }
 
     @FXML
+    private void onAdjuntar() {
+        if (contactoActual == null) {
+            mostrarAlerta("Selecciona una conversación antes de adjuntar un archivo.");
+            return;
+        }
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Seleccionar archivo para enviar");
+        File archivoSeleccionado = fileChooser.showOpenDialog(btnAdjuntar.getScene().getWindow());
+
+        if (archivoSeleccionado == null) {
+            return;
+        }
+
+        long tamano = archivoSeleccionado.length();
+        if (!GestorArchivos.tamanoPermitido(tamano)) {
+            mostrarAlerta("El archivo excede el límite de 2 MB (" +
+                    String.format("%.2f", tamano / (1024.0 * 1024.0)) + " MB).");
+            return;
+        }
+
+        int idSala = contactoActual.idSala;
+        String nombreOriginal = archivoSeleccionado.getName();
+
+        new Thread(() -> {
+            try {
+                byte[] bytesArchivo = Files.readAllBytes(archivoSeleccionado.toPath());
+                String base64 = Base64.getEncoder().encodeToString(bytesArchivo);
+                String nombreCod = Protocolo.codificar(nombreOriginal);
+
+                Platform.runLater(() -> {
+                    esperando = Protocolo.SUBIR_ARCHIVO;
+                    enviar(Protocolo.SUBIR_ARCHIVO,
+                            idSala + Protocolo.SEPARADOR + nombreCod + Protocolo.SEPARADOR + base64);
+                    String fecha = LocalDateTime.now().format(FORMATO_FECHA);
+                    agregarAConversacion(idSala, "[" + fecha + "] Tú: 📎 " + nombreOriginal);
+                });
+            } catch (IOException e) {
+                Platform.runLater(() -> mostrarAlerta("Error al leer el archivo: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    @FXML
+    private void onDescargar() {
+        if (contactoActual == null) {
+            mostrarAlerta("Selecciona una conversación primero.");
+            return;
+        }
+
+        List<Archivo> listaArchivos = archivos.getOrDefault(contactoActual.idSala, List.of());
+        if (listaArchivos.isEmpty()) {
+            mostrarAlerta("No hay archivos en esta conversación.");
+            return;
+        }
+
+        Map<String, Archivo> opciones = new LinkedHashMap<>();
+        for (Archivo a : listaArchivos) {
+            opciones.put(a.nombre + " (#" + a.idMensaje + ")", a);
+        }
+
+        ChoiceDialog<String> dialogo = new ChoiceDialog<>(opciones.keySet().iterator().next(), opciones.keySet());
+        dialogo.setTitle("Descargar archivo");
+        dialogo.setHeaderText("Elige el archivo a descargar");
+
+        Optional<String> eleccion = dialogo.showAndWait();
+        eleccion.ifPresent(opcion -> {
+            Archivo archivo = opciones.get(opcion);
+            esperando = Protocolo.DESCARGAR;
+            enviar(Protocolo.DESCARGAR, String.valueOf(archivo.idMensaje));
+        });
+    }
+
+    @FXML
     private void onCerrarSesion() {
         Main.getCliente().quitarObservador(this);
         Main.setUsuarioActual(null);
@@ -139,6 +226,8 @@ public class ChatController implements ObservadorMensajes {
                 recibirMensaje(paquete.getDatos());
             } else if (Protocolo.NUEVO_GRUPO.equals(operacion)) {
                 recibirNuevoGrupo(paquete.getDatos());
+            } else if (Protocolo.NUEVO_ARCHIVO.equals(operacion)) {
+                recibirArchivo(paquete.getDatos());
             } else if (Protocolo.ERROR.equals(operacion)) {
                 esperando = "";
                 mostrarAlerta(Protocolo.decodificar(paquete.getDatos()));
@@ -155,6 +244,8 @@ public class ChatController implements ObservadorMensajes {
             btnEnviar.setDisable(true);
             btnNuevoChat.setDisable(true);
             btnNuevoGrupo.setDisable(true);
+            btnAdjuntar.setDisable(true);
+            btnDescargar.setDisable(true);
         });
     }
 
@@ -169,6 +260,37 @@ public class ChatController implements ObservadorMensajes {
         String fecha = LocalDateTime.now().format(FORMATO_FECHA);
 
         agregarAConversacion(idSala, "[" + fecha + "] " + remitente + ": " + texto);
+
+        if (contactoActual != null && contactoActual.idSala == idSala) {
+            enviar(Protocolo.MARCAR_LEIDO, String.valueOf(idSala));
+        } else {
+            Contacto encontrado = buscarContactoPorSala(idSala);
+            if (encontrado != null) {
+                encontrado.noLeidos++;
+                lstContactos.refresh();
+            } else if (esperando.isEmpty()) {
+                esperando = Protocolo.CONTACTOS;
+                enviar(Protocolo.CONTACTOS, "");
+            }
+        }
+    }
+
+    private void recibirArchivo(String datos) {
+        String[] partes = datos.split("\\|", 4);
+        if (partes.length < 4) {
+            return;
+        }
+        int idSala = Integer.parseInt(partes[0]);
+        String remitente = partes[1];
+        int idMensaje = Integer.parseInt(partes[2]);
+        String nombreCodificado = partes[3];
+        String nombreOriginal = Protocolo.decodificar(nombreCodificado);
+
+        archivos.computeIfAbsent(idSala, k -> new ArrayList<>())
+                .add(new Archivo(idMensaje, nombreOriginal));
+
+        String fecha = LocalDateTime.now().format(FORMATO_FECHA);
+        agregarAConversacion(idSala, "[" + fecha + "] " + remitente + ": 📎 " + nombreOriginal);
 
         if (contactoActual != null && contactoActual.idSala == idSala) {
             enviar(Protocolo.MARCAR_LEIDO, String.valueOf(idSala));
@@ -212,7 +334,10 @@ public class ChatController implements ObservadorMensajes {
             abrirChat(texto);
         } else if (Protocolo.CREAR_GRUPO.equals(operacion)) {
             abrirGrupo(texto);
+        } else if (Protocolo.DESCARGAR.equals(operacion)) {
+            guardarArchivoDescargado(texto);
         }
+        // SUBIR_ARCHIVO responde OK|idMensaje, no necesita acción extra
     }
 
     private void cargarContactos(String texto) {
@@ -243,11 +368,38 @@ public class ChatController implements ObservadorMensajes {
         if (idSala <= 0) {
             return;
         }
+
+        // Limpiar la lista de archivos de esta sala para reconstruirla
+        archivos.put(idSala, new ArrayList<>());
+
         StringBuilder sb = new StringBuilder();
         if (!texto.isBlank()) {
             for (String item : texto.split(";")) {
-                String[] p = item.split(",", 3);
-                if (p.length == 3) {
+                // Nuevo formato: idMensaje,tipo,autor,fecha,contenidoBase64
+                String[] p = item.split(",", 5);
+                if (p.length == 5) {
+                    int idMensaje = Integer.parseInt(p[0]);
+                    String tipo = p[1];
+                    String autor = p[2];
+                    String fecha = p[3];
+                    String contenido = Protocolo.decodificar(p[4]);
+
+                    if ("ARCHIVO".equals(tipo)) {
+                        // contenido es "nombreOriginal|nombreGuardado"
+                        String nombreOriginal = contenido.contains("|")
+                                ? contenido.substring(0, contenido.indexOf('|'))
+                                : contenido;
+                        archivos.get(idSala).add(new Archivo(idMensaje, nombreOriginal));
+                        sb.append("[").append(fecha).append("] ")
+                                .append(autor).append(": 📎 ")
+                                .append(nombreOriginal).append("\n");
+                    } else {
+                        sb.append("[").append(fecha).append("] ")
+                                .append(autor).append(": ")
+                                .append(contenido).append("\n");
+                    }
+                } else if (p.length == 3) {
+                    // Compatibilidad: formato viejo autor,fecha,contenidoBase64
                     String autor = p[0];
                     String fecha = p[1];
                     String contenido = Protocolo.decodificar(p[2]);
@@ -262,6 +414,36 @@ public class ChatController implements ObservadorMensajes {
         if (contactoActual != null && contactoActual.idSala == idSala) {
             txtConversacion.setText(historialTexto);
             txtConversacion.positionCaret(historialTexto.length());
+        }
+    }
+
+    private void guardarArchivoDescargado(String texto) {
+        // La respuesta viene codificada en Base64 por enviarRespuesta.
+        // Al decodificar obtenemos: "nombreOriginal|base64Bytes"
+        int separadorIdx = texto.indexOf('|');
+        if (separadorIdx < 0) {
+            mostrarAlerta("Respuesta de descarga inválida.");
+            return;
+        }
+
+        String nombreOriginal = texto.substring(0, separadorIdx);
+        String base64Bytes = texto.substring(separadorIdx + 1);
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Guardar archivo");
+        fileChooser.setInitialFileName(nombreOriginal);
+        File destino = fileChooser.showSaveDialog(btnDescargar.getScene().getWindow());
+
+        if (destino == null) {
+            return;
+        }
+
+        try {
+            byte[] bytesArchivo = Base64.getDecoder().decode(base64Bytes);
+            Files.write(destino.toPath(), bytesArchivo);
+            mostrarInfo("Archivo guardado en: " + destino.getAbsolutePath());
+        } catch (Exception e) {
+            mostrarAlerta("Error al guardar el archivo: " + e.getMessage());
         }
     }
 
@@ -410,6 +592,24 @@ public class ChatController implements ObservadorMensajes {
         alerta.setHeaderText(null);
         alerta.setContentText(mensaje);
         alerta.showAndWait();
+    }
+
+    private void mostrarInfo(String mensaje) {
+        Alert alerta = new Alert(Alert.AlertType.INFORMATION);
+        alerta.setTitle("CHAT TAP");
+        alerta.setHeaderText(null);
+        alerta.setContentText(mensaje);
+        alerta.showAndWait();
+    }
+
+    private static class Archivo {
+        final int idMensaje;
+        final String nombre;
+
+        Archivo(int idMensaje, String nombre) {
+            this.idMensaje = idMensaje;
+            this.nombre = nombre;
+        }
     }
 
     public static class Contacto {

@@ -13,6 +13,10 @@ public final class Protocolo {
     public static final String RESPUESTA = "RESPUESTA";
     public static final String ERROR = "ERROR";
     public static final String PRUEBA = "PRUEBA";
+    public static final String CONTACTOS = "CONTACTOS";
+    public static final String USUARIOS = "USUARIOS";
+    public static final String CHAT_DIRECTO = "CHAT_DIRECTO";
+    public static final String NUEVO_MENSAJE = "NUEVO_MENSAJE";
 
     private Protocolo() {
     }

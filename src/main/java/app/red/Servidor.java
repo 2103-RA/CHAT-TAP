@@ -47,6 +47,23 @@ public class Servidor {
         }
     }
 
+    /**
+     * Verifica si el usuario está conectado al servidor.
+     */
+    public boolean estaConectado(String username) {
+        return username != null && conectados.containsKey(username);
+    }
+
+    /**
+     * Envía una línea a un cliente conectado si está activo.
+     */
+    public void enviarA(String username, String linea) {
+        ManejadorCliente mc = conectados.get(username);
+        if (mc != null) {
+            mc.enviar(linea);
+        }
+    }
+
     public void detener() {
         try {
             if (servidorSocket != null && !servidorSocket.isClosed()) {

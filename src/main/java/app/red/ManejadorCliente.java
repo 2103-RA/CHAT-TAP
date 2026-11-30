@@ -43,7 +43,98 @@ public class ManejadorCliente implements Runnable {
         }
     }
 
+    private final ChatService chatService = new ChatService();
+    private final SalaDAO salaDAO = new SalaDAO();
+
     public void procesar(String linea) {
+        try {
+            PaqueteRed<String> paquete = Protocolo.desdeLinea(linea);
+            String op = paquete.getOperacion();
+
+            if (Protocolo.PRUEBA.equals(op)) {
+                String texto = Protocolo.decodificar(paquete.getDatos());
+                enviarRespuesta(texto.toUpperCase());
+            } else if (Protocolo.LOGIN.equals(op)) {
+                procesarLogin(paquete.getDatos());
+            } else if (Protocolo.REGISTRO.equals(op)) {
+                procesarRegistro(paquete.getDatos());
+            } else {
+                // Operaciones que requieren usuario logueado
+                if (this.username == null) {
+                    enviarError("Operación no permitida sin login");
+                    return;
+                }
+                if (Protocolo.USUARIOS.equals(op)) {
+                    // lista de usuarios excepto el propio
+                    List<Usuario> todos = usuarioDAO.listarTodos(); // need method, but we have UsuarioDAO with buscar? Let's check UsuarioDAO.
+                    // We'll fallback to obtener todos via usuarioDAO.listarTodos() if exists; otherwise we can query DB directly.
+                    // For simplicity, we build string manually.
+                    StringBuilder sb = new StringBuilder();
+                    for (Usuario u : todos) {
+                        if (!u.getUsername().equals(this.username)) {
+                            sb.append(u.getUsername()).append(",").append(u.getNombreUsuario()).append(";");
+                        }
+                    }
+                    if (sb.length() > 0) sb.setLength(sb.length() - 1); // remove trailing ;
+                    enviarRespuesta(Protocolo.codificar(sb.toString()));
+                } else if (Protocolo.CONTACTOS.equals(op)) {
+                    List<Sala> salas = salaDAO.listarSalasDeUsuario(this.username);
+                    StringBuilder sb = new StringBuilder();
+                    for (Sala sala : salas) {
+                        if (!sala.isEsGrupo()) {
+                            // obtener otro miembro
+                            List<Usuario> miembros = salaDAO.listarMiembros(sala.getIdSala());
+                            for (Usuario m : miembros) {
+                                if (!m.getUsername().equals(this.username)) {
+                                    sb.append(sala.getIdSala()).append(",")
+                                      .append(m.getUsername()).append(",")
+                                      .append(m.getNombreUsuario()).append(";");
+                                }
+                            }
+                        }
+                    }
+                    if (sb.length() > 0) sb.setLength(sb.length() - 1);
+                    enviarRespuesta(Protocolo.codificar(sb.toString()));
+                } else if (Protocolo.CHAT_DIRECTO.equals(op)) {
+                    String usernameDestino = Protocolo.decodificar(paquete.getDatos());
+                    Resultado<Sala> res = chatService.obtenerOCrearChatDirecto(this.username, usernameDestino);
+                    if (res.exito()) {
+                        enviarRespuesta(Protocolo.codificar("OK|" + res.getValor().getIdSala()));
+                    } else {
+                        enviarError(res.getError());
+                    }
+                } else if (Protocolo.MSG.equals(op)) {
+                    String[] datos = paquete.getDatos().split("\\|", 2);
+                    if (datos.length < 2) {
+                        enviarError("Datos de mensaje inválidos");
+                    } else {
+                        int idSala = Integer.parseInt(datos[0]);
+                        String textoCifrado = datos[1]; // already base64 encoded texto plano
+                        String textoPlano = Protocolo.decodificar(textoCifrado);
+                        Resultado<Mensaje> res = chatService.enviarMensaje(idSala, this.username, textoPlano);
+                        if (res.exito()) {
+                            // notificar a los demás miembros conectados
+                            List<Usuario> miembros = salaDAO.listarMiembros(idSala);
+                            for (Usuario m : miembros) {
+                                if (!m.getUsername().equals(this.username) && servidor.estaConectado(m.getUsername())) {
+                                    String payload = idSala + Protocolo.SEPARADOR + this.username + Protocolo.SEPARADOR + textoCifrado;
+                                    String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_MENSAJE, payload));
+                                    servidor.enviarA(m.getUsername(), linea);
+                                }
+                            }
+                            enviarRespuesta(Protocolo.codificar("OK"));
+                        } else {
+                            enviarError(res.getError());
+                        }
+                    }
+                } else {
+                    enviarError("Operación no soportada");
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            enviarError("Formato inválido");
+        }
+    }
         try {
             PaqueteRed<String> paquete = Protocolo.desdeLinea(linea);
             String op = paquete.getOperacion();

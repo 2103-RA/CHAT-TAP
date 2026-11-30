@@ -1,5 +1,7 @@
 package app.red;
 
+import app.servicio.AutenticacionService;
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -12,13 +14,14 @@ public class Servidor {
     private ServerSocket servidorSocket;
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final ConcurrentHashMap<String, ManejadorCliente> conectados = new ConcurrentHashMap<>();
+    private final AutenticacionService authService = new AutenticacionService();
 
     public void iniciar(int puerto) throws IOException {
         servidorSocket = new ServerSocket(puerto);
         while (!servidorSocket.isClosed()) {
             try {
                 Socket cliente = servidorSocket.accept();
-                pool.execute(new ManejadorCliente(cliente, this));
+                pool.execute(new ManejadorCliente(cliente, this, authService));
             } catch (IOException e) {
                 // Si se cerró el servidor a propósito, salimos del bucle
                 if (servidorSocket.isClosed()) {

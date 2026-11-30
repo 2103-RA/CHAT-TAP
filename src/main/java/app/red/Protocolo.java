@@ -17,6 +17,8 @@ public final class Protocolo {
     public static final String USUARIOS = "USUARIOS";
     public static final String CHAT_DIRECTO = "CHAT_DIRECTO";
     public static final String NUEVO_MENSAJE = "NUEVO_MENSAJE";
+    public static final String CREAR_GRUPO = "CREAR_GRUPO";
+    public static final String NUEVO_GRUPO = "NUEVO_GRUPO";
 
     private Protocolo() {
     }

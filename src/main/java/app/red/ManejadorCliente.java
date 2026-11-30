@@ -18,6 +18,9 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ManejadorCliente implements Runnable {
 
     private final Socket socket;
@@ -82,6 +85,8 @@ public class ManejadorCliente implements Runnable {
                 enviarRespuesta(listarContactos());
             } else if (Protocolo.CHAT_DIRECTO.equals(op)) {
                 chatDirecto(Protocolo.decodificar(datos));
+            } else if (Protocolo.CREAR_GRUPO.equals(op)) {
+                crearGrupo(datos);
             } else if (Protocolo.MSG.equals(op)) {
                 enviarMensaje(datos);
             } else {
@@ -109,6 +114,12 @@ public class ManejadorCliente implements Runnable {
         StringBuilder sb = new StringBuilder();
         for (Sala sala : salaDAO.listarSalasDeUsuario(username)) {
             if (sala.isEsGrupo()) {
+                if (sb.length() > 0) {
+                    sb.append(";");
+                }
+                sb.append(sala.getIdSala()).append(",")
+                        .append("GRUPO").append(",")
+                        .append(sala.getNombre());
                 continue;
             }
             for (Usuario m : salaDAO.listarMiembros(sala.getIdSala())) {
@@ -132,6 +143,40 @@ public class ManejadorCliente implements Runnable {
         } else {
             enviarError(res.getError());
         }
+    }
+
+    private void crearGrupo(String datos) throws SQLException {
+        String[] partes = datos.split("\\|", 2);
+        if (partes.length < 2) {
+            enviarError("Datos de grupo inválidos");
+            return;
+        }
+
+        String nombreGrupo = Protocolo.decodificar(partes[0]).trim();
+        List<String> miembros = new ArrayList<>();
+        for (String u : partes[1].split(",")) {
+            if (!u.isBlank()) {
+                miembros.add(u.trim());
+            }
+        }
+
+        Resultado<Sala> res = chatService.crearGrupo(username, nombreGrupo, miembros);
+        if (!res.exito()) {
+            enviarError(res.getError());
+            return;
+        }
+
+        Sala sala = res.getValor();
+        String payload = sala.getIdSala() + Protocolo.SEPARADOR + Protocolo.codificar(nombreGrupo);
+        String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_GRUPO, payload));
+
+        for (Usuario m : salaDAO.listarMiembros(sala.getIdSala())) {
+            if (!m.getUsername().equals(username) && servidor.estaConectado(m.getUsername())) {
+                servidor.enviarA(m.getUsername(), linea);
+            }
+        }
+
+        enviarRespuesta("OK|" + sala.getIdSala() + "|" + nombreGrupo);
     }
 
     private void enviarMensaje(String datos) throws SQLException {

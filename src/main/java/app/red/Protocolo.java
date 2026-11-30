@@ -19,6 +19,7 @@ public final class Protocolo {
     public static final String NUEVO_MENSAJE = "NUEVO_MENSAJE";
     public static final String CREAR_GRUPO = "CREAR_GRUPO";
     public static final String NUEVO_GRUPO = "NUEVO_GRUPO";
+    public static final String MARCAR_LEIDO = "MARCAR_LEIDO";
 
     private Protocolo() {
     }

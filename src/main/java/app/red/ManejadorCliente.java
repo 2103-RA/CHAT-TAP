@@ -21,6 +21,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import java.time.format.DateTimeFormatter;
+
 public class ManejadorCliente implements Runnable {
 
     private final Socket socket;
@@ -87,6 +89,10 @@ public class ManejadorCliente implements Runnable {
                 chatDirecto(Protocolo.decodificar(datos));
             } else if (Protocolo.CREAR_GRUPO.equals(op)) {
                 crearGrupo(datos);
+            } else if (Protocolo.HISTORIAL.equals(op)) {
+                obtenerHistorial(datos);
+            } else if (Protocolo.MARCAR_LEIDO.equals(op)) {
+                salaDAO.marcarComoLeida(Integer.parseInt(datos.trim()), username);
             } else if (Protocolo.MSG.equals(op)) {
                 enviarMensaje(datos);
             } else {
@@ -113,13 +119,15 @@ public class ManejadorCliente implements Runnable {
     private String listarContactos() throws SQLException {
         StringBuilder sb = new StringBuilder();
         for (Sala sala : salaDAO.listarSalasDeUsuario(username)) {
+            int noLeidos = salaDAO.contarNoLeidos(sala.getIdSala(), username);
             if (sala.isEsGrupo()) {
                 if (sb.length() > 0) {
                     sb.append(";");
                 }
                 sb.append(sala.getIdSala()).append(",")
                         .append("GRUPO").append(",")
-                        .append(sala.getNombre());
+                        .append(sala.getNombre()).append(",")
+                        .append(noLeidos);
                 continue;
             }
             for (Usuario m : salaDAO.listarMiembros(sala.getIdSala())) {
@@ -129,7 +137,8 @@ public class ManejadorCliente implements Runnable {
                     }
                     sb.append(sala.getIdSala()).append(",")
                             .append(m.getUsername()).append(",")
-                            .append(m.getNombreUsuario());
+                            .append(m.getNombreUsuario()).append(",")
+                            .append(noLeidos);
                 }
             }
         }
@@ -179,6 +188,38 @@ public class ManejadorCliente implements Runnable {
         enviarRespuesta("OK|" + sala.getIdSala() + "|" + nombreGrupo);
     }
 
+    private void obtenerHistorial(String datos) throws SQLException {
+        int idSala;
+        try {
+            idSala = Integer.parseInt(datos.trim());
+        } catch (NumberFormatException e) {
+            enviarError("ID de sala inválido");
+            return;
+        }
+
+        Resultado<List<Mensaje>> res = chatService.historial(idSala, username);
+        if (!res.exito()) {
+            enviarError(res.getError());
+            return;
+        }
+
+        salaDAO.marcarComoLeida(idSala, username);
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM HH:mm");
+        StringBuilder sb = new StringBuilder();
+        for (Mensaje m : res.getValor()) {
+            if (sb.length() > 0) {
+                sb.append(";");
+            }
+            String autor = m.getRemitenteUsername().equals(username) ? "Tú" : m.getRemitenteUsername();
+            String fecha = m.getFechaEnvio() != null ? m.getFechaEnvio().format(fmt) : "";
+            sb.append(autor).append(",")
+                    .append(fecha).append(",")
+                    .append(Protocolo.codificar(m.getContenido()));
+        }
+        enviarRespuesta(sb.toString());
+    }
+
     private void enviarMensaje(String datos) throws SQLException {
         String[] partes = datos.split("\\|", 2);
         if (partes.length < 2) {
@@ -195,6 +236,8 @@ public class ManejadorCliente implements Runnable {
             enviarError(res.getError());
             return;
         }
+
+        salaDAO.marcarComoLeida(idSala, username);
 
         String payload = idSala + Protocolo.SEPARADOR + username + Protocolo.SEPARADOR + textoCodificado;
         String linea = Protocolo.aLinea(PaqueteRed.crear(Protocolo.NUEVO_MENSAJE, payload));

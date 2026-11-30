@@ -57,4 +57,16 @@ public class Servidor {
         }
         pool.shutdownNow();
     }
+
+
+    //Correr el servidor antes de iniciar el programa
+    public static void main(String[] args) {
+        Servidor servidor = new Servidor();
+        try {
+            System.out.println("Servidor iniciado en el puerto 5000...");
+            servidor.iniciar(5000);
+        } catch (IOException e) {
+            System.err.println("Error al iniciar el servidor: " + e.getMessage());
+        }
+    }
 }
